@@ -14,7 +14,7 @@ public class MainActivity extends Activity {
         String bank; long time; double in, out; boolean moved;
     }
     static final Pattern AMOUNT = Pattern.compile(
-        "(debited|credited|transferred)(?:\\s+with)?\\s+ETB\\s*-?\\s*([\\d,]+(?:\\.\\d+)?)",
+        "(debited|credited|transferred|paid|received)(?:\\s+with)?\\s+ETB\\s*-?\\s*([\\d,]+(?:\\.\\d+)?)",
         Pattern.CASE_INSENSITIVE);
     static final Pattern TOTAL = Pattern.compile(
         "total of\\s+ETB\\s*([\\d,]+(?:\\.\\d+)?)", Pattern.CASE_INSENSITIVE);
@@ -53,7 +53,8 @@ public class MainActivity extends Activity {
             String from = String.valueOf(c.getString(0)).toUpperCase();
             String bank = from.equals("CBE") ? "CBE"
                 : from.contains("DASHEN") ? "Dashen"
-                : from.equals("NIB") ? "NIB" : null;
+                : from.equals("NIB") ? "NIB"
+                : from.equals("127") ? "telebirr" : null;
             String body = c.getString(1);
             if (bank == null || body == null) continue;
             Matcher m = AMOUNT.matcher(body);
@@ -61,13 +62,15 @@ public class MainActivity extends Activity {
             Tx t = new Tx();
             t.bank = bank;
             t.time = c.getLong(2);
-            if (m.group(1).equalsIgnoreCase("credited")) {
+            String type = m.group(1).toLowerCase();
+            if (type.equals("credited") || type.equals("received")) {
                 t.in = num(m.group(2));
             } else {
                 Matcher total = TOTAL.matcher(body);
                 t.out = num(total.find() ? total.group(1) : m.group(2));
+                Matcher fee = Pattern.compile("service fee is\\s+ETB\\s*(\\d+(?:\\.\\d+)?)").matcher(body);
+                if (fee.find()) t.out += num(fee.group(1));
             }
-            list.add(t);
         }
         c.close();
         return list;
